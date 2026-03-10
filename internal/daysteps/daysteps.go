@@ -2,6 +2,7 @@ package daysteps
 
 import (
 	"fmt"
+	"log"
 	"strconv"
 	"strings"
 	"time"
@@ -10,69 +11,65 @@ import (
 )
 
 const (
+	// Длина одного шага в метрах
 	stepLength = 0.65
-	mInKm      = 1000
+	// Количество метров в одном километре
+	mInKm = 1000
 )
 
 func parsePackage(data string) (int, time.Duration, error) {
-
 	parts := strings.Split(data, ",")
-
 	if len(parts) != 2 {
-		return 0, 0, fmt.Errorf("неверный формат данных")
+		return 0, 0, fmt.Errorf("неверный формат данных: %q", data)
 	}
 
-	steps, err := strconv.Atoi(strings.TrimSpace(parts[0]))
+	stepsStr := parts[0]
+	durationStr := parts[1]
+
+	steps, err := strconv.Atoi(stepsStr)
 	if err != nil {
-		return 0, 0, err
+		return 0, 0, fmt.Errorf("ошибка парсинга шагов: %w", err)
 	}
 
 	if steps <= 0 {
 		return 0, 0, fmt.Errorf("количество шагов должно быть больше 0")
 	}
 
-	duration, err := time.ParseDuration(strings.TrimSpace(parts[1]))
+	dur, err := time.ParseDuration(durationStr)
 	if err != nil {
-		return 0, 0, err
+		return 0, 0, fmt.Errorf("ошибка парсинга продолжительности: %w", err)
 	}
 
-	return steps, duration, nil
+	if dur <= 0 {
+		return 0, 0, fmt.Errorf("продолжительность должна быть больше 0")
+	}
+
+	return steps, dur, nil
 }
 
 func DayActionInfo(data string, weight, height float64) string {
-
-	steps, duration, err := parsePackage(data)
-
+	steps, dur, err := parsePackage(data)
 	if err != nil {
-		fmt.Println(err)
+		log.Println(err)
 		return ""
 	}
-
 	if steps <= 0 {
 		return ""
 	}
 
-	distanceMeters := float64(steps) * stepLength
-	distanceKm := distanceMeters / mInKm
+	distMeters := float64(steps) * stepLength
+	distKm := distMeters / mInKm
 
-	calories, err := spentcalories.WalkingSpentCalories(
-		steps,
-		weight,
-		height,
-		duration,
-	)
-
+	cals, err := spentcalories.WalkingSpentCalories(steps, weight, height, dur)
 	if err != nil {
-		fmt.Println(err)
+		log.Println(err)
 		return ""
 	}
 
-	result := fmt.Sprintf(
+	return fmt.Sprintf(
 		"Количество шагов: %d.\nДистанция составила %.2f км.\nВы сожгли %.2f ккал.\n",
 		steps,
-		distanceKm,
-		calories,
+		distKm,
+		cals,
 	)
-
-	return result
 }
